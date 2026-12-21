@@ -78,10 +78,22 @@ static int game_init(Game *g) {
         snprintf(n, sizeof n, "sm_%s", FILE_NAME[i]);  if (!load_spr(&g->sm[i], n)) return 0;
     }
     if (!load_font(&g->font)) return 0;
-    char path[256]; snprintf(path, sizeof path, ASSET_DIR "backdrop.bin");
+    char path[256];
+#ifdef WII_APP
+    snprintf(path, sizeof path, "%sbackdrop.bin", asset_dir);
+    FILE *f = fopen(path, "rb");
+    if (!f) { snprintf(asset_error, 320, "Cannot open %s", path); return 0; }
+#else
+    snprintf(path, sizeof path, ASSET_DIR "backdrop.bin");
     FILE *f = fopen(path, "rb"); if (!f) return 0;
+#endif
     g->backdrop = malloc(400 * 240 * 3);
-    if (!g->backdrop || fread(g->backdrop, 1, 400 * 240 * 3, f) != 400 * 240 * 3) { fclose(f); return 0; }
+    if (!g->backdrop || fread(g->backdrop, 1, 400 * 240 * 3, f) != 400 * 240 * 3) {
+#ifdef WII_APP
+        snprintf(asset_error, 320, "Cannot read complete %s", path);
+#endif
+        fclose(f); return 0;
+    }
     fclose(f);
     set_msg(g, "Select a fruit and meat, then add the lid.", NULL);
     g->ok = 1; return 1;

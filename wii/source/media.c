@@ -11,9 +11,10 @@
 #include "display.h"
 #include "media.h"
 
-#define ASSET_DIR "sd:/apps/smoothie/romfs/"
 #define FRAME_BYTES (400 * 240 * 3)
 #define AUDIO_RATE 22050
+
+extern const char *asset_dir;
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_JPEG
@@ -107,7 +108,7 @@ static uint8_t *convert_cutscene_frame(const uint8_t *source)
 int wii_play_cutscene(const char *name, int frame_count, int fps)
 {
     char path[256];
-    snprintf(path, sizeof path, ASSET_DIR "cutscenes/%s/audio.bin", name);
+    snprintf(path, sizeof path, "%scutscenes/%s/audio.bin", asset_dir, name);
     size_t audio_size = 0;
     void *pcm = start_audio(path, &audio_size);
 
@@ -128,7 +129,7 @@ int wii_play_cutscene(const char *name, int frame_count, int fps)
             continue;
         }
 
-        snprintf(path, sizeof path, ASSET_DIR "cutscenes/%s/f%03d.bin", name, i);
+        snprintf(path, sizeof path, "%scutscenes/%s/f%03d.bin", asset_dir, name, i);
         FILE *file = fopen(path, "rb");
         if (!file) break;
         int read_ok = fread(frame, 1, FRAME_BYTES, file) == FRAME_BYTES;
@@ -150,7 +151,7 @@ int wii_play_cutscene(const char *name, int frame_count, int fps)
 int wii_play_movie(const char *name, int fps)
 {
     char path[256];
-    snprintf(path, sizeof path, ASSET_DIR "movies/%s/video.pak", name);
+    snprintf(path, sizeof path, "%smovies/%s/video.pak", asset_dir, name);
     FILE *video = fopen(path, "rb");
     if (!video) return 0;
 
@@ -185,7 +186,7 @@ int wii_play_movie(const char *name, int fps)
         }
     }
 
-    snprintf(path, sizeof path, ASSET_DIR "movies/%s/audio.bin", name);
+    snprintf(path, sizeof path, "%smovies/%s/audio.bin", asset_dir, name);
     size_t audio_size = 0;
     void *pcm = start_audio(path, &audio_size);
 

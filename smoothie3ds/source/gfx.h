@@ -6,8 +6,16 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef WII_APP
+extern const char *asset_dir;
+extern char asset_error[320];
+#ifndef ASSET_DIR
+#define ASSET_DIR "sd:/apps/smoothie/romfs/"
+#endif
+#else
 #ifndef ASSET_DIR
 #define ASSET_DIR "romfs:/"
+#endif
 #endif
 
 typedef struct { uint8_t *fb; int w, h; } Surf;      // h is always 240
@@ -59,25 +67,75 @@ static void blit(Surf *s, const Spr *sp, int dx, int dy) {
 }
 
 static int load_spr(Spr *sp, const char *name) {
-    char path[256]; snprintf(path, sizeof path, ASSET_DIR "%s.bin", name);
-    FILE *f = fopen(path, "rb"); if (!f) return 0;
-    uint8_t hdr[4]; if (fread(hdr, 1, sizeof hdr, f) != sizeof hdr) { fclose(f); return 0; }
+    char path[256];
+#ifdef WII_APP
+    snprintf(path, sizeof path, "%s%s.bin", asset_dir, name);
+#else
+    snprintf(path, sizeof path, ASSET_DIR "%s.bin", name);
+#endif
+    FILE *f = fopen(path, "rb");
+#ifdef WII_APP
+    if (!f) { snprintf(asset_error, 320, "Cannot open %s", path); return 0; }
+#else
+    if (!f) return 0;
+#endif
+    uint8_t hdr[4];
+    if (fread(hdr, 1, sizeof hdr, f) != sizeof hdr) {
+#ifdef WII_APP
+        snprintf(asset_error, 320, "Invalid sprite header %s", path);
+#endif
+        fclose(f); return 0;
+    }
     sp->w = hdr[0] | ((int)hdr[1] << 8);
     sp->h = hdr[2] | ((int)hdr[3] << 8);
-    if (sp->w <= 0 || sp->h <= 0) { fclose(f); return 0; }
+    if (sp->w <= 0 || sp->h <= 0) {
+#ifdef WII_APP
+        snprintf(asset_error, 320, "Invalid sprite %s", path);
+#endif
+        fclose(f); return 0;
+    }
     size_t n = (size_t)sp->w * sp->h * 4;
     sp->d = malloc(n); size_t got = sp->d ? fread(sp->d, 1, n, f) : 0; fclose(f);
+#ifdef WII_APP
+    if (!sp->d) { snprintf(asset_error, 320, "Out of memory loading %s", path); return 0; }
+    if (got != n) { snprintf(asset_error, 320, "Incomplete asset %s", path); free(sp->d); sp->d = NULL; return 0; }
+#endif
     return got == n;
 }
 
 static int load_font(Font *ft) {
-    char path[256]; snprintf(path, sizeof path, ASSET_DIR "font.bin");
+    char path[256];
+#ifdef WII_APP
+    snprintf(path, sizeof path, "%sfont.bin", asset_dir);
+    FILE *f = fopen(path, "rb");
+    if (!f) { snprintf(asset_error, 320, "Cannot open %s", path); return 0; }
+#else
+    snprintf(path, sizeof path, ASSET_DIR "font.bin");
     FILE *f = fopen(path, "rb"); if (!f) return 0;
-    uint8_t h; if (fread(&h, 1, 1, f) != 1) { fclose(f); return 0; } ft->h = h;
-    uint8_t ws[95]; if (fread(ws, 1, 95, f) != 95) { fclose(f); return 0; }
+#endif
+    uint8_t h;
+    if (fread(&h, 1, 1, f) != 1) {
+#ifdef WII_APP
+        snprintf(asset_error, 320, "Invalid font header %s", path);
+#endif
+        fclose(f); return 0;
+    }
+    ft->h = h;
+    uint8_t ws[95];
+    if (fread(ws, 1, 95, f) != 95) {
+#ifdef WII_APP
+        snprintf(asset_error, 320, "Incomplete font %s", path);
+#endif
+        fclose(f); return 0;
+    }
     for (int i = 0; i < 95; i++) {
         ft->w[i] = ws[i]; size_t n = (size_t)ws[i] * h; ft->g[i] = malloc(n);
-        if (!ft->g[i] || fread(ft->g[i], 1, n, f) != n) { fclose(f); return 0; }
+        if (!ft->g[i] || fread(ft->g[i], 1, n, f) != n) {
+#ifdef WII_APP
+            snprintf(asset_error, 320, "Incomplete font %s", path);
+#endif
+            fclose(f); return 0;
+        }
     }
     fclose(f); return 1;
 }

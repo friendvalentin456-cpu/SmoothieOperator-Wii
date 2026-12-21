@@ -8,7 +8,7 @@ TARGET := smoothie
 BUILD := build
 SOURCES := source
 INCLUDES := ../smoothie3ds/source
-CFLAGS = -g -O2 -Wall $(MACHDEP) $(INCLUDE) -std=gnu11 -DBLEND_TICKS_PER_FRAME=2
+CFLAGS = -g -O2 -Wall $(MACHDEP) $(INCLUDE) -std=gnu11 -DWII_APP -DBLEND_TICKS_PER_FRAME=2
 LDFLAGS = -g $(MACHDEP) -Wl,-Map,$(notdir $@).map
 LIBS := -lwiiuse -lbte -lfat -lasnd -logc -lm
 

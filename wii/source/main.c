@@ -9,7 +9,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define ASSET_DIR "sd:/apps/smoothie/romfs/"
 #include "../../smoothie3ds/source/game.h"
 #include "display.h"
 #include "media.h"
@@ -35,6 +34,9 @@ static int pointer_valid;
 static int drag_active;
 static int drag_row;
 static int drag_index;
+
+const char *asset_dir = "sd:/apps/smoothie/romfs/";
+char asset_error[320];
 
 static void draw_texture(void);
 
@@ -456,6 +458,28 @@ static void handle_input(u32 pressed, u32 held)
         game_touch(&game, BTN_X(2) + BTN_W / 2, BTN_Y + BTN_H / 2);
 }
 
+static int find_asset_directory(void)
+{
+    static const char *const candidates[] = {
+        "sd:/apps/smoothie/romfs/",
+        "sd:/SmoothieOperator-Wii/apps/smoothie/romfs/",
+        "sd:/romfs/"
+    };
+    for (size_t i = 0; i < sizeof candidates / sizeof candidates[0]; i++) {
+        char path[192];
+        snprintf(path, sizeof path, "%sblender_00.bin", candidates[i]);
+        FILE *file = fopen(path, "rb");
+        if (file) {
+            fclose(file);
+            asset_dir = candidates[i];
+            return 1;
+        }
+    }
+    snprintf(asset_error, sizeof asset_error,
+             "Cannot find blender_00.bin in SD app romfs folder");
+    return 0;
+}
+
 int main(void)
 {
     if (!gx_init()) {
@@ -469,8 +493,8 @@ int main(void)
         printf("Could not mount the SD card.\n");
         return 1;
     }
-    if (!game_init(&game)) {
-        printf("Smoothie assets missing: check SD:/apps/smoothie/romfs\n");
+    if (!find_asset_directory() || !game_init(&game)) {
+        printf("Smoothie asset error:\n%s\n", asset_error);
         return 1;
     }
 
