@@ -29,6 +29,12 @@ static uint8_t *scene_fb;
 static uint16_t *texture_data;
 static int active_row;
 static int active_index;
+static int pointer_x;
+static int pointer_y;
+static int pointer_valid;
+static int drag_active;
+static int drag_row;
+static int drag_index;
 
 static void draw_texture(void);
 
@@ -200,6 +206,12 @@ static void ui_text(int x, int y, const char *value, int r, int g, int b, float 
     }
 }
 
+static void ui_button(int x, int y, int w, const char *label)
+{
+    fill(x, y, w, 25, 38, 52, 122);
+    ui_text(x + 5, y + 6, label, 255, 244, 214, 0.75f);
+}
+
 static void sprite(int x, int y, const Spr *spr, int max_w, int max_h)
 {
     float scale = 1.0f;
@@ -236,8 +248,8 @@ static void draw_ui(void)
     fill(0, UI_Y, SCREEN_W, 3, 114, 144, 232);
     if (game.state == ST_ASK) {
         ui_text(12, 395, "Keep blending the rest?", 255, 244, 214, 1.0f);
-        ui_text(12, 423, "A: YES    B: NO", 255, 244, 214, 0.9f);
-        ui_text(12, 453, "PLUS: quit", 190, 210, 245, 0.8f);
+        ui_button(180, 424, 110, "YES (A)");
+        ui_button(320, 424, 110, "NO (B)");
         return;
     }
     if (game.state == ST_WIN) {
@@ -248,8 +260,27 @@ static void draw_ui(void)
                      0, FRUIT_NAME);
     draw_selector_row(418, "MEAT", active_row == 1 ? active_index : game.meat,
                      FRUIT_N, MEAT_NAME);
-    ui_text(8, 453, "D-pad choose | A add | B lid | 1 blend | 2 clear | PLUS quit",
-            190, 210, 245, 0.72f);
+    ui_button(200, 451, 105, game.lid_on ? "LID: ON" : "LID: OFF");
+    ui_button(318, 451, 105, "BLEND");
+    ui_button(436, 451, 105, "CLEAR");
+    ui_text(8, 455, "POINT", 190, 210, 245, 0.65f);
+}
+
+static void draw_pointer(void)
+{
+    if (!pointer_valid) return;
+    for (int d = -9; d <= 9; d++) {
+        pixel(pointer_x + d, pointer_y, 255, 255, 255, 255);
+        pixel(pointer_x, pointer_y + d, 255, 255, 255, 255);
+    }
+    for (int d = -6; d <= 6; d++) {
+        pixel(pointer_x + d, pointer_y, 235, 45, 45, 255);
+        pixel(pointer_x, pointer_y + d, 235, 45, 45, 255);
+    }
+    if (drag_active) {
+        int ingredient = drag_row == 0 ? drag_index : FRUIT_N + drag_index;
+        sprite(pointer_x - 14, pointer_y - 14, &game.ing[ingredient], 28, 28);
+    }
 }
 
 static void render_game(void)
@@ -268,6 +299,7 @@ static void render_game(void)
         }
     }
     draw_ui();
+    draw_pointer();
     draw_texture();
 }
 
@@ -281,10 +313,115 @@ static void select_meat(int index)
     game_touch(&game, CELL_X(index) + CELL_W / 2, MEAT_Y + CELL_H / 2);
 }
 
-static void handle_input(u32 pressed)
+static int pointer_item_index(int x)
 {
+    if (x < 75 || x >= 635) return -1;
+    return (x - 75) / 112;
+}
+
+static void handle_pointer_click(void)
+{
+    if (!pointer_valid) return;
+    if (game.state == ST_ASK) {
+        if (pointer_y >= 424 && pointer_y < 449) {
+            if (pointer_x >= 180 && pointer_x < 300) game_answer(&game, 1);
+            else if (pointer_x >= 320 && pointer_x < 440) game_answer(&game, 0);
+        }
+        return;
+    }
+    if (game.state == ST_WIN) {
+        game.quit = 1;
+        return;
+    }
+    if (game.state != ST_IDLE) return;
+
+    int index = pointer_item_index(pointer_x);
+    if (index >= 0 && pointer_y >= 387 && pointer_y < 418) {
+        active_row = 0;
+        active_index = index;
+        drag_active = 1;
+        drag_row = 0;
+        drag_index = index;
+    } else if (index >= 0 && pointer_y >= 418 && pointer_y < 449) {
+        active_row = 1;
+        active_index = index;
+        drag_active = 1;
+        drag_row = 1;
+        drag_index = index;
+    } else if (pointer_y >= 451 && pointer_y < 476) {
+        if (pointer_x >= 200 && pointer_x < 305)
+            game_touch(&game, BTN_X(0) + BTN_W / 2, BTN_Y + BTN_H / 2);
+        else if (pointer_x >= 318 && pointer_x < 423)
+            game_touch(&game, BTN_X(1) + BTN_W / 2, BTN_Y + BTN_H / 2);
+        else if (pointer_x >= 436 && pointer_x < 541)
+            game_touch(&game, BTN_X(2) + BTN_W / 2, BTN_Y + BTN_H / 2);
+    }
+}
+
+static int pointer_over_blender(void)
+{
+    return pointer_valid && pointer_x >= 240 && pointer_x < 420 &&
+           pointer_y >= 120 && pointer_y < 360;
+}
+
+static void drop_ingredient(void)
+{
+    if (game.lid_on) {
+        set_msg(&game, "Take the lid off first.", NULL);
+        return;
+    }
+    if (drag_row == 0) {
+        game.fruit = drag_index;
+        game.fruit_in = 1;
+        game.fly_f = 0;
+        set_msg(&game, "Fruit added.", NULL);
+        active_row = 1;
+    } else {
+        game.meat = drag_index;
+        game.meat_in = 1;
+        game.fly_m = 0;
+        set_msg(&game, "Meat added.", NULL);
+        active_row = 0;
+    }
+}
+
+static void handle_input(u32 pressed, u32 held)
+{
+    ir_t ir;
+    WPAD_IR(0, &ir);
+    pointer_valid = ir.valid;
+    if (pointer_valid) {
+        pointer_x = (int)ir.x;
+        pointer_y = (int)ir.y;
+        if (pointer_x < 0) pointer_x = 0;
+        if (pointer_x >= SCREEN_W) pointer_x = SCREEN_W - 1;
+        if (pointer_y < 0) pointer_y = 0;
+        if (pointer_y >= SCREEN_H) pointer_y = SCREEN_H - 1;
+
+        int index = pointer_item_index(pointer_x);
+        if (index >= 0 && pointer_y >= 387 && pointer_y < 418) {
+            active_row = 0;
+            active_index = index;
+        } else if (index >= 0 && pointer_y >= 418 && pointer_y < 449) {
+            active_row = 1;
+            active_index = index;
+        }
+    }
+
+    if (drag_active) {
+        if (held & WPAD_BUTTON_A) return;
+        if (pointer_over_blender() && game.state == ST_IDLE)
+            drop_ingredient();
+        drag_active = 0;
+        return;
+    }
+
     if (pressed & (WPAD_BUTTON_HOME | WPAD_BUTTON_PLUS)) {
         game.quit = 1;
+        return;
+    }
+    if ((pressed & WPAD_BUTTON_A) && pointer_valid) {
+        handle_pointer_click();
         return;
     }
     if (game.state == ST_ASK) {
@@ -326,6 +463,8 @@ int main(void)
         return 1;
     }
     WPAD_Init();
+    WPAD_SetDataFormat(0, WPAD_FMT_BTNS_ACC_IR);
+    WPAD_SetVRes(0, SCREEN_W, SCREEN_H);
     if (!fatInitDefault()) {
         printf("Could not mount the SD card.\n");
         return 1;
@@ -341,7 +480,7 @@ int main(void)
 
     while (SYS_MainLoop() && !game.quit) {
         WPAD_ScanPads();
-        handle_input(WPAD_ButtonsDown(0));
+        handle_input(WPAD_ButtonsDown(0), WPAD_ButtonsHeld(0));
         if (game.quit) break;
 
         if (game.cutscene) {

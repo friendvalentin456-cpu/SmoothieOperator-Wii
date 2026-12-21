@@ -17,6 +17,9 @@
 #define CALL2_AT 9
 
 #define BLEND_FRAMES 26     // blender_00 no lid, 01 lid on, 02..22 blending loop, 23..25 finished smoothie
+#ifndef BLEND_TICKS_PER_FRAME
+#define BLEND_TICKS_PER_FRAME 4
+#endif
 #define FLY_TICKS    22
 #define RESULT_TICKS 170
 
@@ -154,9 +157,9 @@ static void game_update(Game *g) {
     if (g->fly_f) { if (++g->fly_f > FLY_TICKS) { g->fly_f = 0; g->fruit_in = 1; } }
     if (g->fly_m) { if (++g->fly_m > FLY_TICKS) { g->fly_m = 0; g->meat_in = 1; } }
     if (g->state == ST_BLEND) {
-        const int loop = 21 * 4, loops = 2;
+        const int loop = 21 * BLEND_TICKS_PER_FRAME, loops = 2;
         g->bt++;
-        if (g->bt < loop * loops) g->shown_frame = 2 + (g->bt / 4) % 21;
+        if (g->bt < loop * loops) g->shown_frame = 2 + (g->bt / BLEND_TICKS_PER_FRAME) % 21;
         else if (g->bt < loop * loops + 30) g->shown_frame = 23 + (g->bt - loop * loops) / 10;
         else {
             g->state = ST_RESULT; g->rt = 0; g->shown_frame = 25;

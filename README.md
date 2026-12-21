@@ -19,12 +19,15 @@ SD:/apps/smoothie/romfs/
 
 ## Controls
 
+- Hold A while pointing at an ingredient, drag it to the blender, then release.
+- Point at LID, BLEND, CLEAR, YES, or NO and press A.
 - D-pad left/right: choose fruit or meat
 - D-pad up/down: switch fruit/meat row
 - A: add the highlighted ingredient
 - B: toggle the blender lid
 - 1: blend
 - 2: clear the blender
+- Point at YES/NO and press A to answer the story prompt.
 - PLUS or Home: exit
 
 ## Build from source
