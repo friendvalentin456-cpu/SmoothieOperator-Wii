@@ -61,8 +61,11 @@ static void blit(Surf *s, const Spr *sp, int dx, int dy) {
 static int load_spr(Spr *sp, const char *name) {
     char path[256]; snprintf(path, sizeof path, ASSET_DIR "%s.bin", name);
     FILE *f = fopen(path, "rb"); if (!f) return 0;
-    uint16_t hdr[2]; if (fread(hdr, 2, 2, f) != 2) { fclose(f); return 0; }
-    sp->w = hdr[0]; sp->h = hdr[1]; size_t n = (size_t)sp->w * sp->h * 4;
+    uint8_t hdr[4]; if (fread(hdr, 1, sizeof hdr, f) != sizeof hdr) { fclose(f); return 0; }
+    sp->w = hdr[0] | ((int)hdr[1] << 8);
+    sp->h = hdr[2] | ((int)hdr[3] << 8);
+    if (sp->w <= 0 || sp->h <= 0) { fclose(f); return 0; }
+    size_t n = (size_t)sp->w * sp->h * 4;
     sp->d = malloc(n); size_t got = sp->d ? fread(sp->d, 1, n, f) : 0; fclose(f);
     return got == n;
 }
