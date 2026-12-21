@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<app>
+  <name>Smoothie Operator</name>
+  <coder>fan port</coder>
+  <version>1.0</version>
+  <release_date>20261221</release_date>
+  <short_description>Ruff's smoothie blending stage</short_description>
+  <long_description>Blend fruit and meat combinations, secure the lid, and follow the story clips. Use the Wii Remote D-pad and buttons to play.</long_description>
+</app>

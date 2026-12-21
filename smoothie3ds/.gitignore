@@ -1,0 +1,6 @@
+*.o
+*.elf
+*.smdh
+*.3dsx
+tools/preview
+preview/*.ppm
